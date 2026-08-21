@@ -18,8 +18,8 @@ MOCK_PASSWORDS = [
     "VISUALPING{4444444444444444}",  # in custom header
     "VISUALPING{5555555555555555}",  # in raw image bytes
     "VISUALPING{6666666666666666}",  # in JSON response
-    "VISUALPING{7777777777777777}",  # in sub-page
-    "VISUALPING{8888888888888888}",  # in form action link target
+    "VISUALPING{7777777777777777}",  # in localStorage / sessionStorage
+    "VISUALPING{8888888888888888}",  # in cookie
 ]
 
 
@@ -40,19 +40,22 @@ class MockHandler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "text/html")
             self.send_header("X-Custom-Password", MOCK_PASSWORDS[3])
+            self.send_header("Set-Cookie", f"session_auth={MOCK_PASSWORDS[7]}; Path=/")
             self.end_headers()
             html = f"""<!DOCTYPE html>
             <html>
             <head>
                 <link rel="stylesheet" href="/style.css">
                 <script src="/app.js"></script>
+                <script>
+                    localStorage.setItem('user_token', '{MOCK_PASSWORDS[6]}');
+                    sessionStorage.setItem('session_token', '{MOCK_PASSWORDS[6]}');
+                </script>
             </head>
             <body>
                 <h1>Mock Challenge</h1>
                 <p>Visible password: {MOCK_PASSWORDS[0]}</p>
-                <a href="/subpage.html">Subpage</a>
                 <img src="/image.png" alt="Test image">
-                <form action="/form_target.html"></form>
             </body>
             </html>"""
             self.wfile.write(html.encode())

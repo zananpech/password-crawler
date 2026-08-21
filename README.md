@@ -11,6 +11,8 @@ A lightweight, concurrent Python web crawler using Playwright, managed by `uv`, 
 - **Pagination Depth Limiting**: Configurable `PAGINATION_DEPTH = 5` (via constant or `PAGINATION_DEPTH` env variable) to prevent crawling infinite pagination loops (e.g. `?page=99`, `/page/100`).
 - **Full-Spectrum Inspection**:
   - Intercepts network response bodies (both decoded text and raw byte streams).
+  - Inspects network request headers and payload data.
+  - Inspects client-side storage (`localStorage`, `sessionStorage`, `cookies`, `Cache Storage`, `IndexedDB`, and `Service Workers`).
   - Inspects HTTP response headers.
   - Inspects rendered HTML DOM contents.
 - **Resource Discovery**: Discovers both HTML hyperlinks (`<a href>`) and embedded sub-resources (`<script src>`, `<img src>`, `<link href>`, `<iframe src>`, `<form action>`).
