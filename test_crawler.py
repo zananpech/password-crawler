@@ -6,6 +6,7 @@ from crawler import (
     PASSWORD_REGEX,
     PASSWORD_REGEX_BYTES,
     classify_source_type,
+    is_within_pagination_depth,
     load_env_file,
     normalize_url,
 )
@@ -48,6 +49,24 @@ def test_normalize_url():
     assert normalize_url("mailto:test@example.com", base) is None
 
 
+def test_pagination_depth():
+    # Query parameters
+    assert is_within_pagination_depth("http://54.214.7.161/report/?page=1", max_depth=5) is True
+    assert is_within_pagination_depth("http://54.214.7.161/report/?page=5", max_depth=5) is True
+    assert is_within_pagination_depth("http://54.214.7.161/report/?page=6", max_depth=5) is False
+    assert is_within_pagination_depth("http://54.214.7.161/report/?page=99", max_depth=5) is False
+    assert is_within_pagination_depth("http://54.214.7.161/items?p=10", max_depth=5) is False
+    assert is_within_pagination_depth("http://54.214.7.161/items?p=3", max_depth=5) is True
+
+    # Path segments
+    assert is_within_pagination_depth("http://54.214.7.161/blog/page/3/", max_depth=5) is True
+    assert is_within_pagination_depth("http://54.214.7.161/blog/page/6/", max_depth=5) is False
+
+    # Normal non-paginated pages
+    assert is_within_pagination_depth("http://54.214.7.161/page.html", max_depth=5) is True
+    assert is_within_pagination_depth("http://54.214.7.161/report/", max_depth=5) is True
+
+
 def test_env_loader():
     with tempfile.NamedTemporaryFile("w", delete=False, suffix=".env") as f:
         f.write("CRAWLER_USERNAME=test_user\n")
@@ -74,5 +93,6 @@ if __name__ == "__main__":
     test_regex_matching()
     test_classify_source_type()
     test_normalize_url()
+    test_pagination_depth()
     test_env_loader()
     print("All unit tests passed successfully!")

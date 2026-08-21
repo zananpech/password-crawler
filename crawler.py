@@ -1,16 +1,9 @@
-"""Lightweight Playwright Password Crawler.
-
-Crawls a target website using Playwright with HTTP Basic Authentication,
-inspects network requests/responses, HTML DOM, scripts, stylesheets, and images,
-and extracts passwords matching the format `VISUALPING{[0-9a-fA-F]{16}}`.
-"""
-
 import argparse
 import asyncio
 import os
 import re
 from typing import Dict, Optional, Set, Tuple
-from urllib.parse import urldefrag, urljoin, urlparse
+from urllib.parse import parse_qs, urldefrag, urljoin, urlparse
 
 from playwright.async_api import BrowserContext, Page, Response, async_playwright
 
@@ -22,6 +15,32 @@ PASSWORD_REGEX_BYTES = re.compile(rb"VISUALPING\{[0-9a-fA-F]{16}\}")
 TARGET_PASSWORDS_COUNT = 8
 DEFAULT_START_URL = "http://54.214.7.161/"
 DEFAULT_MAX_WORKERS = 5
+PAGINATION_DEPTH = 5
+
+PAGINATION_KEY_REGEX = re.compile(r"^(page|p|pg|paged|page_id|page_no|page_num)$", re.IGNORECASE)
+PAGINATION_PATH_REGEX = re.compile(r"/(?:page|pages|p)/(\d+)(?:/|$)", re.IGNORECASE)
+
+
+def is_within_pagination_depth(url: str, max_depth: int = PAGINATION_DEPTH) -> bool:
+    """Check if the URL pagination depth is within the allowed limit."""
+    parsed = urlparse(url)
+
+    # 1. Check query parameters (e.g. ?page=99, ?p=10)
+    if parsed.query:
+        query_params = parse_qs(parsed.query)
+        for key, values in query_params.items():
+            if PAGINATION_KEY_REGEX.match(key):
+                for val in values:
+                    if val.isdigit() and int(val) > max_depth:
+                        return False
+
+    # 2. Check path segments (e.g. /page/6/)
+    path_match = PAGINATION_PATH_REGEX.search(parsed.path)
+    if path_match:
+        if int(path_match.group(1)) > max_depth:
+            return False
+
+    return True
 
 
 def load_env_file(filepath: str = ".env") -> None:
@@ -110,12 +129,14 @@ class PasswordCrawler:
         username: Optional[str] = None,
         password: Optional[str] = None,
         max_workers: int = DEFAULT_MAX_WORKERS,
+        pagination_depth: int = PAGINATION_DEPTH,
         headless: bool = True,
     ) -> None:
         self.start_url = start_url
         self.username = username
         self.password = password
         self.max_workers = max_workers
+        self.pagination_depth = pagination_depth
         self.headless = headless
 
         parsed_start = urlparse(start_url)
@@ -128,6 +149,7 @@ class PasswordCrawler:
         self.passwords: Dict[str, Tuple[str, str]] = {}  # password -> (source_type, source_location)
         self.lock = asyncio.Lock()
         self.found_all_event = asyncio.Event()
+        self.page_count = 0
 
     async def _record_password(self, password: str, source_type: str, location: str) -> None:
         """Thread-safe recording of a discovered password."""
@@ -183,13 +205,16 @@ class PasswordCrawler:
             pass
 
     async def _enqueue_url(self, raw_url: str, base_url: str) -> None:
-        """Normalize and enqueue a URL if it is in-scope and unvisited."""
+        """Normalize and enqueue a URL if it is in-scope, within pagination depth, and unvisited."""
         norm_url = normalize_url(raw_url, base_url)
         if not norm_url:
             return
 
         parsed = urlparse(norm_url)
         if parsed.netloc != self.allowed_netloc:
+            return
+
+        if not is_within_pagination_depth(norm_url, self.pagination_depth):
             return
 
         async with self.lock:
@@ -244,6 +269,9 @@ class PasswordCrawler:
                     continue
 
                 async with self.lock:
+                    self.page_count += 1
+                    page_count = self.page_count
+
                     if url in self.visited or self.found_all_event.is_set():
                         self.queue.task_done()
                         continue
@@ -259,7 +287,7 @@ class PasswordCrawler:
                     except Exception:
                         pass
 
-                    print(f"[*] (W: {worker_id}) is processing {url}")
+                    print(f"[*] Total: {page_count} | Worker: {worker_id} | Processing: {url}")
 
                     # Extract rendered DOM content and discover links if HTML
                     content_type = resp.headers.get("content-type", "") if resp else ""
@@ -299,6 +327,7 @@ class PasswordCrawler:
 
         print(f"[*] Starting crawler on: {self.start_url}")
         print(f"[*] Max workers: {self.max_workers}")
+        print(f"[*] Pagination depth limit: {self.pagination_depth}")
         print(f"[*] Target passwords: {TARGET_PASSWORDS_COUNT}")
 
         # Enqueue initial start URL
@@ -392,6 +421,7 @@ def main() -> None:
     crawler = PasswordCrawler(
         start_url=args.url,
         max_workers=args.workers,
+        pagination_depth=int(os.getenv("PAGINATION_DEPTH", str(PAGINATION_DEPTH))),
         headless=not args.headed,
     )
     asyncio.run(crawler.crawl())
@@ -399,3 +429,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

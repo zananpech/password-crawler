@@ -8,6 +8,7 @@ A lightweight, concurrent Python web crawler using Playwright, managed by `uv`, 
 
 - **HTTP Basic Authentication**: Built-in Playwright authentication context (`http_credentials`) loaded securely from environment variables.
 - **Async Concurrency**: Up to 5 concurrent async workers (configurable via `MAX_WORKERS` or `--workers`) operating over an `asyncio.Queue`.
+- **Pagination Depth Limiting**: Configurable `PAGINATION_DEPTH = 5` (via constant or `PAGINATION_DEPTH` env variable) to prevent crawling infinite pagination loops (e.g. `?page=99`, `/page/100`).
 - **Full-Spectrum Inspection**:
   - Intercepts network response bodies (both decoded text and raw byte streams).
   - Inspects HTTP response headers.
