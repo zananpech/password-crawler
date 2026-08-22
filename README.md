@@ -11,6 +11,7 @@ A lightweight, concurrent Python web crawler using Playwright, managed by `uv`, 
 - **Pagination Depth Limiting**: Configurable `PAGINATION_DEPTH = 5` (via constant or `PAGINATION_DEPTH` env variable) to prevent crawling infinite pagination loops (e.g. `?page=99`, `/page/100`).
 - **Full-Spectrum Inspection**:
   - Intercepts network response bodies (both decoded text and raw byte streams).
+  - Performs image OCR (`rapidocr-onnxruntime` PaddleOCR ONNX models with `asyncio.to_thread` thread-pool offloading) on intercepted image responses and rendered `<img>` DOM elements.
   - Inspects network request headers and payload data.
   - Inspects client-side storage (`localStorage`, `sessionStorage`, `cookies`, `Cache Storage`, `IndexedDB`, and `Service Workers`).
   - Inspects HTTP response headers.
@@ -24,6 +25,7 @@ A lightweight, concurrent Python web crawler using Playwright, managed by `uv`, 
 ## Setup with `uv`
 
 ### 1. Prerequisites
+
 Ensure [`uv`](https://docs.astral.sh/uv/) is installed on your system.
 
 ### 2. Install Dependencies & Playwright Browser
@@ -50,7 +52,7 @@ CRAWLER_USERNAME=your_actual_username
 CRAWLER_PASSWORD=your_actual_password
 ```
 
-*(Alternatively, export `CRAWLER_USERNAME` and `CRAWLER_PASSWORD` into your system environment).*
+_(Alternatively, export `CRAWLER_USERNAME` and `CRAWLER_PASSWORD` into your system environment)._
 
 ---
 
@@ -114,4 +116,3 @@ Status: SUCCESS
    In addition to standard `<a>` anchors, the crawler executes in-page DOM evaluation to extract paths from `link[href]`, `script[src]`, `img[src]`, `iframe[src]`, and `form[action]`. These URLs are resolved, filtered to same-origin, deduplicated against `visited`/`enqueued` sets, and added to the queue for direct inspection.
 
 3. **Source Type Classification**:
-   Uses the HTTP `Content-Type` header, Playwright's `request.resource_type`, and URL path extensions to categorize matches into `HTML`, `JavaScript`, `CSS`, `Image`, `JSON`, `XML`, `Text`, or `Network Response`.

@@ -1,11 +1,12 @@
-"""Unit test suite for crawler components."""
-
+import io
 import os
 import tempfile
+from PIL import Image, ImageDraw
 from crawler import (
     PASSWORD_REGEX,
     PASSWORD_REGEX_BYTES,
     classify_source_type,
+    extract_text_from_image_bytes,
     is_within_pagination_depth,
     load_env_file,
     normalize_url,
@@ -67,6 +68,16 @@ def test_pagination_depth():
     assert is_within_pagination_depth("http://54.214.7.161/report/", max_depth=5) is True
 
 
+def test_ocr_helper():
+    img = Image.new("RGB", (200, 50), color=(255, 255, 255))
+    draw = ImageDraw.Draw(img)
+    draw.text((10, 10), "TEST", fill=(0, 0, 0))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    text = extract_text_from_image_bytes(buf.getvalue())
+    assert isinstance(text, str)
+
+
 def test_env_loader():
     with tempfile.NamedTemporaryFile("w", delete=False, suffix=".env") as f:
         f.write("CRAWLER_USERNAME=test_user\n")
@@ -94,5 +105,7 @@ if __name__ == "__main__":
     test_classify_source_type()
     test_normalize_url()
     test_pagination_depth()
+    test_ocr_helper()
     test_env_loader()
     print("All unit tests passed successfully!")
+
