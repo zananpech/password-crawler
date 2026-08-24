@@ -1,6 +1,6 @@
 # Lightweight Playwright Password Crawler
 
-A lightweight, concurrent Python web crawler using Playwright, managed by `uv`, designed to discover and retrieve eight hidden passwords (`VISUALPING{[0-9a-fA-F]{16}}`) across HTML pages, scripts, stylesheets, images, and network requests.
+A lightweight, concurrent Python web crawler using Playwright, managed by `uv`, designed to discover and retrieve hidden passwords (`VISUALPING{[0-9a-fA-F]{16}}`) across HTML pages, scripts, stylesheets, images, and network requests.
 
 ---
 
@@ -8,17 +8,18 @@ A lightweight, concurrent Python web crawler using Playwright, managed by `uv`, 
 
 - **HTTP Basic Authentication**: Built-in Playwright authentication context (`http_credentials`) loaded securely from environment variables.
 - **Async Concurrency**: Up to 5 concurrent async workers (configurable via `MAX_WORKERS` or `--workers`) operating over an `asyncio.Queue`.
-- **Pagination Depth Limiting**: Configurable `PAGINATION_DEPTH = 5` (via constant or `PAGINATION_DEPTH` env variable) to prevent crawling infinite pagination loops (e.g. `?page=99`, `/page/100`).
+- **Pagination Depth Limiting**: Configurable `PAGINATION_DEPTH = 10` (via constant or `PAGINATION_DEPTH` env variable) to prevent crawling infinite pagination loops (e.g. `?page=99`, `/page/100`).
+- **Comprehensive Logging**: Streams timestamped logs to console stdout and persists a timestamped `.log` file in the `logs/` directory (`logs/crawl_YYYYMMDD_HHMMSS.log`). Configurable via `--log-level` and `--log-dir`.
 - **Full-Spectrum Inspection**:
   - Intercepts network response bodies (both decoded text and raw byte streams).
   - Performs image OCR (`rapidocr-onnxruntime` PaddleOCR ONNX models with `asyncio.to_thread` thread-pool offloading) on intercepted image responses and rendered `<img>` DOM elements.
   - Inspects network request headers and payload data.
   - Inspects client-side storage (`localStorage`, `sessionStorage`, `cookies`, `Cache Storage`, `IndexedDB`, and `Service Workers`).
-  - Inspects HTTP response headers.
+  - Inspects HTTP response headers and Set-Cookie values.
   - Inspects rendered HTML DOM contents.
 - **Resource Discovery**: Discovers both HTML hyperlinks (`<a href>`) and embedded sub-resources (`<script src>`, `<img src>`, `<link href>`, `<iframe src>`, `<form action>`).
 - **Zero Heavy Crawling Frameworks**: Pure Python standard library + Playwright managed with `uv`.
-- **Graceful Termination**: Exits immediately when all 8 unique passwords are found or when all reachable links are crawled.
+- **Graceful Termination**: Exits immediately when all target passwords are found or when all reachable links are crawled.
 
 ---
 
@@ -75,6 +76,12 @@ uv run python crawler.py --workers 3
 
 # Run in headed mode (view browser windows):
 uv run python crawler.py --headed
+
+# Custom log level (DEBUG, INFO, WARNING, ERROR):
+uv run python crawler.py --log-level DEBUG
+
+# Custom log directory:
+uv run python crawler.py --log-dir ./my_logs
 ```
 
 ---
